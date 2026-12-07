@@ -17,17 +17,32 @@ jobs:
   build-and-post:
     runs-on: ubuntu-latest
     steps:
-      - name: Install FFmpeg
+      - name: Checkout repository files
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core
 
-      - name: Download banner and render 9:16 MP4
+      - name: Download banner and render 9:16 MP4 with exact title
+        env:
+          JOB_TITLE: ${{ inputs.title }}
         run: |
           curl -sL "${{ inputs.imageUrl }}" -o banner.jpg
-          ffmpeg -y -loop 1 -i banner.jpg \
-            -vf "split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2" \
-            -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart short.mp4
+          printf '%s' "$JOB_TITLE" | fold -s -w 24 > title.txt
+          TRACK=$(ls music*.mp3 2>/dev/null | shuf -n 1 || true)
+          VF_FILTER="split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,drawbox=x=40:y=1210:w=1000:h=390:color=black@0.82:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='VACANCYPAGE.COM':fontcolor=#FFD700:fontsize=30:x=(w-text_w)/2:y=1235,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:textfile=title.txt:fontcolor=white:fontsize=46:line_spacing=14:x=(w-text_w)/2:y=1295"
+          if [ -n "$TRACK" ]; then
+            ffmpeg -y -loop 1 -i banner.jpg -stream_loop -1 -i "$TRACK" \
+              -vf "$VF_FILTER" \
+              -af "volume=0.85,afade=t=out:st=5:d=1" \
+              -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart short.mp4
+          else
+            ffmpeg -y -loop 1 -i banner.jpg \
+              -vf "$VF_FILTER" \
+              -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart short.mp4
+          fi
 
       - name: Upload MP4 to Zernio R2
         run: |
