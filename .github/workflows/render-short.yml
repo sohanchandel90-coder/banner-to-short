@@ -17,6 +17,11 @@ jobs:
   build-and-post:
     runs-on: ubuntu-latest
     steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
       - name: Download banner and render 9:16 MP4
         run: |
           curl -sL "${{ inputs.imageUrl }}" -o banner.jpg
