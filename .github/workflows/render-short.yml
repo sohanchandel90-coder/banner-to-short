@@ -1,0 +1,61 @@
+name: Render Short and Post
+on:
+  workflow_dispatch:
+    inputs:
+      imageUrl:
+        required: true
+      videoUploadUrl:
+        required: true
+      videoPublicUrl:
+        required: true
+      title:
+        required: true
+      postUrl:
+        required: true
+
+jobs:
+  build-and-post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download banner and render 9:16 MP4
+        run: |
+          curl -sL "${{ inputs.imageUrl }}" -o banner.jpg
+          ffmpeg -y -loop 1 -i banner.jpg \
+            -vf "split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2" \
+            -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart short.mp4
+
+      - name: Upload MP4 to Zernio R2
+        run: |
+          curl -s -X PUT "${{ inputs.videoUploadUrl }}" \
+            -H "Content-Type: video/mp4" \
+            --data-binary "@short.mp4"
+
+      - name: Publish Short to YouTube via Zernio
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: |
+          jq -n \
+            --arg title "${{ inputs.title }}" \
+            --arg url "${{ inputs.postUrl }}" \
+            --arg videoUrl "${{ inputs.videoPublicUrl }}" \
+            --arg thumbUrl "${{ inputs.imageUrl }}" \
+            '{
+              content: ($title + "\n\nApply & Full Details: " + $url + "\n\n#Shorts #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
+              tags: ["Shorts", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026", "VacancyPage"],
+              mediaItems: [{ type: "video", url: $videoUrl, thumbnail: $thumbUrl }],
+              platforms: [{
+                platform: "youtube",
+                accountId: "6b167c37807e74b83554b3de",
+                platformSpecificData: {
+                  title: (($title + " #Shorts") | .[0:100]),
+                  visibility: "public",
+                  categoryId: "27",
+                  madeForKids: false
+                }
+              }],
+              publishNow: true
+            }' > payload.json
+          curl -s -X POST "https://zernio.com/api/v1/posts" \
+            -H "Authorization: Bearer $ZERNIO_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d @payload.json
