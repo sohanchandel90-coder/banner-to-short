@@ -19,17 +19,33 @@ http.createServer((req, res) => {
 
   const outPath = `/tmp/short_${Date.now()}.mp4`;
   const args = [
-    '-y', '-loop', '1', '-i', imageUrl,
-    '-vf', 'split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2',
-    '-t', '6', '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', outPath
+    '-y',
+    '-loop', '1',
+    '-i', imageUrl,
+    '-vf', 'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black',
+    '-t', '5',
+    '-r', '24',
+    '-threads', '2',
+    '-preset', 'veryfast',
+    '-crf', '26',
+    '-c:v', 'libx264',
+    '-pix_fmt', 'yuv420p',
+    '-movflags', '+faststart',
+    outPath
   ];
 
   execFile('ffmpeg', args, (err) => {
     if (err) {
-      res.writeHead(500);
-      return res.end(err.message);
+      console.error('FFmpeg error:', err);
+      if (!res.headersSent) res.writeHead(500);
+      return res.end('Render failed');
     }
-    res.writeHead(200, { 'Content-Type': 'video/mp4' });
+
+    const stat = fs.statSync(outPath);
+    res.writeHead(200, {
+      'Content-Type': 'video/mp4',
+      'Content-Length': stat.size
+    });
     fs.createReadStream(outPath)
       .pipe(res)
       .on('finish', () => fs.unlink(outPath, () => {}));
