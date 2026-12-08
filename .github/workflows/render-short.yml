@@ -173,9 +173,10 @@ jobs:
             -H "Content-Type: video/mp4" \
             --data-binary "@short.mp4"
 
-      - name: Publish Short to YouTube via Zernio
+      - name: Publish Short to YouTube & Instagram via Zernio
         env:
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_IG_ACCOUNT_ID: ${{ secrets.ZERNIO_IG_ACCOUNT_ID }}
         run: |
           LOWER_INPUT=$(printf '%s %s' "${{ inputs.title }}" "${{ inputs.postUrl }}" | tr '[:upper:]' '[:lower:]')
           if echo "$LOWER_INPUT" | grep -Eq '\b(result|results|admit[ -_]?card|hall[ -_]?ticket|score[ -_]?card|answer[ -_]?key)\b'; then
@@ -190,20 +191,30 @@ jobs:
             --arg cta "$CTA_LABEL" \
             --arg videoUrl "${{ inputs.videoPublicUrl }}" \
             --arg thumbUrl "${{ inputs.imageUrl }}" \
+            --arg igAccountId "$ZERNIO_IG_ACCOUNT_ID" \
             '{
-              content: ($title + "\n\n" + $cta + $url + "\n\n#Shorts #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
-              tags: ["Shorts", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026", "VacancyPage"],
+              content: ($title + "\n\n" + $cta + $url + "\n\nLink in Bio / Description: vacancypage.com\n\n#Shorts #Reels #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
+              tags: ["Shorts", "Reels", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026", "VacancyPage"],
               mediaItems: [{ type: "video", url: $videoUrl, thumbnail: $thumbUrl }],
-              platforms: [{
-                platform: "youtube",
-                accountId: "6b167c37807e74b83554b3de",
-                platformSpecificData: {
-                  title: (($title + " #Shorts") | .[0:100]),
-                  visibility: "public",
-                  categoryId: "27",
-                  madeForKids: false
+              platforms: [
+                {
+                  platform: "youtube",
+                  accountId: "6b167c37807e74b83554b3de",
+                  platformSpecificData: {
+                    title: (($title + " #Shorts") | .[0:100]),
+                    visibility: "public",
+                    categoryId: "27",
+                    madeForKids: false
+                  }
+                },
+                {
+                  platform: "instagram",
+                  accountId: $igAccountId,
+                  platformSpecificData: {
+                    shareToFeed: true
+                  }
                 }
-              }],
+              ],
               publishNow: true
             }' > payload.json
           curl -s -X POST "https://zernio.com/api/v1/posts" \
