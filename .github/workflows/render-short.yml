@@ -28,6 +28,7 @@ jobs:
       - name: Download banner and render 9:16 MP4 with styled typography card
         env:
           JOB_TITLE: ${{ inputs.title }}
+          POST_URL: ${{ inputs.postUrl }}
         run: |
           curl -sL "${{ inputs.imageUrl }}" -o banner.jpg
 
@@ -37,25 +38,42 @@ jobs:
 
           raw_title = os.environ.get("JOB_TITLE", "").replace("\r", " ").replace("\n", " ").strip()
           raw_title = re.sub(r"\s+", " ", raw_title)
+          post_url = os.environ.get("POST_URL", "").lower()
 
-          # Split trailing post count (e.g., "- 324 Posts") into a dedicated highlight badge
+          # Detect Result / Admit Card posts vs. New Vacancy posts
+          combined_check = f"{raw_title.lower()} {post_url}"
+          is_result_or_admit = bool(re.search(
+              r"\b(result|results|admit[\s\-_]?card|hall[\s\-_]?ticket|score[\s\-_]?card|answer[\s\-_]?key)\b",
+              combined_check
+          ))
+
+          # Split trailing post count (e.g., "- 324 Posts") when present
           m = re.match(r"^(.*?)\s*[:\-–]\s*(\d+\s*Posts?)$", raw_title, re.IGNORECASE)
           if m:
               main_title = m.group(1).strip()
-              badge_text = m.group(2).strip().upper()
+              post_count_text = m.group(2).strip().upper()
           else:
               main_title = raw_title
-              badge_text = "RECRUITMENT 2026 • APPLY NOW"
+              post_count_text = ""
+
+          if is_result_or_admit:
+              top_pill_text = "VACANCYPAGE.COM • OFFICIAL UPDATE"
+              badge_text = "DOWNLOAD NOW"
+              cta_text = "DOWNLOAD LINK IN DESCRIPTION"
+          else:
+              top_pill_text = "VACANCYPAGE.COM • JOB ALERT"
+              badge_text = f"{post_count_text} • APPLY NOW" if post_count_text else "RECRUITMENT 2026 • APPLY NOW"
+              cta_text = "APPLY LINK IN DESCRIPTION"
 
           W, H = 1080, 1920
           overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
           draw = ImageDraw.Draw(overlay)
 
           font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-          f_brand = ImageFont.truetype(font_bold, 28)
+          f_brand = ImageFont.truetype(font_bold, 26)
           f_title = ImageFont.truetype(font_bold, 58)
-          f_badge = ImageFont.truetype(font_bold, 38)
-          f_cta   = ImageFont.truetype(font_bold, 30)
+          f_badge = ImageFont.truetype(font_bold, 36)
+          f_cta   = ImageFont.truetype(font_bold, 29)
 
           lines = textwrap.wrap(main_title, width=22)[:4]
           line_h = 74
@@ -68,49 +86,49 @@ jobs:
           card_y0 = 960
           card_y1 = card_y0 + card_h
 
-          # Soft drop shadow behind card
+          # Subtle drop shadow behind white card
           draw.rounded_rectangle(
-              [card_x0 + 8, card_y0 + 14, card_x1 + 8, card_y1 + 14],
-              radius=36, fill=(0, 0, 0, 170)
+              [card_x0 + 6, card_y0 + 12, card_x1 + 6, card_y1 + 12],
+              radius=32, fill=(0, 0, 0, 130)
           )
-          # Deep navy glass card with gold border
+          # 95% translucent white card (alpha = 242 out of 255)
           draw.rounded_rectangle(
               [card_x0, card_y0, card_x1, card_y1],
-              radius=36, fill=(10, 18, 42, 232), outline=(255, 200, 55, 255), width=5
+              radius=32, fill=(255, 255, 255, 242), outline=(226, 232, 240, 255), width=3
           )
 
-          # Top Gold Brand Pill
-          pill_w, pill_h = 520, 54
+          # Top Dark Pill Badge
+          pill_w, pill_h = 560, 50
           px0 = (W - pill_w) // 2
-          py0 = card_y0 - 27
+          py0 = card_y0 - 25
           draw.rounded_rectangle(
               [px0, py0, px0 + pill_w, py0 + pill_h],
-              radius=27, fill=(255, 195, 36, 255)
+              radius=25, fill=(15, 23, 42, 255)
           )
-          draw.text((W // 2, py0 + pill_h // 2), "VACANCYPAGE.COM • JOB ALERT",
-                    font=f_brand, fill=(15, 23, 42, 255), anchor="mm")
+          draw.text((W // 2, py0 + pill_h // 2), top_pill_text,
+                    font=f_brand, fill=(255, 255, 255, 255), anchor="mm")
 
-          # Centered Multi-line Headline
-          curr_y = card_y0 + 70
+          # Centered Bold Black Headline (matching reference thumbnail style)
+          curr_y = card_y0 + 68
           for line in lines:
-              draw.text((W // 2 + 2, curr_y + 3), line, font=f_title, fill=(0, 0, 0, 200), anchor="ma")
-              draw.text((W // 2, curr_y), line, font=f_title, fill=(255, 255, 255, 255), anchor="ma")
+              draw.text((W // 2, curr_y), line, font=f_title, fill=(17, 24, 39, 255), anchor="ma")
               curr_y += line_h
 
-          # Highlighted Post Count / Status Pill
+          # Action Pill (DOWNLOAD NOW for Result/Admit Card, APPLY NOW for Vacancy)
           badge_y0 = curr_y + 18
-          badge_w = min(840, max(440, len(badge_text) * 26 + 90))
+          badge_w = min(860, max(440, len(badge_text) * 24 + 90))
           bx0 = (W - badge_w) // 2
+          badge_fill = (22, 163, 74, 255) if is_result_or_admit else (220, 38, 38, 255)
           draw.rounded_rectangle(
-              [bx0, badge_y0, bx0 + badge_w, badge_y0 + 66],
-              radius=18, fill=(220, 38, 38, 255), outline=(255, 215, 0, 255), width=3
+              [bx0, badge_y0, bx0 + badge_w, badge_y0 + 64],
+              radius=16, fill=badge_fill
           )
-          draw.text((W // 2, badge_y0 + 33), badge_text,
+          draw.text((W // 2, badge_y0 + 32), badge_text,
                     font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
-          # Bottom CTA line
-          draw.text((W // 2, card_y1 - 34), "APPLY LINK IN DESCRIPTION",
-                    font=f_cta, fill=(255, 215, 64, 255), anchor="mm")
+          # Bottom Black CTA line
+          draw.text((W // 2, card_y1 - 34), cta_text,
+                    font=f_cta, fill=(17, 24, 39, 255), anchor="mm")
 
           overlay.save("card.png")
           EOF
@@ -139,13 +157,21 @@ jobs:
         env:
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
         run: |
+          LOWER_INPUT=$(printf '%s %s' "${{ inputs.title }}" "${{ inputs.postUrl }}" | tr '[:upper:]' '[:lower:]')
+          if echo "$LOWER_INPUT" | grep -Eq '\b(result|results|admit[ -_]?card|hall[ -_]?ticket|score[ -_]?card|answer[ -_]?key)\b'; then
+            CTA_LABEL="Download Link & Full Details: "
+          else
+            CTA_LABEL="Apply & Full Details: "
+          fi
+
           jq -n \
             --arg title "${{ inputs.title }}" \
             --arg url "${{ inputs.postUrl }}" \
+            --arg cta "$CTA_LABEL" \
             --arg videoUrl "${{ inputs.videoPublicUrl }}" \
             --arg thumbUrl "${{ inputs.imageUrl }}" \
             '{
-              content: ($title + "\n\nApply & Full Details: " + $url + "\n\n#Shorts #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
+              content: ($title + "\n\n" + $cta + $url + "\n\n#Shorts #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
               tags: ["Shorts", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026", "VacancyPage"],
               mediaItems: [{ type: "video", url: $videoUrl, thumbnail: $thumbUrl }],
               platforms: [{
