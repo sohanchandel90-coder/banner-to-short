@@ -57,11 +57,11 @@ jobs:
               post_count_text = ""
 
           if is_result_or_admit:
-              top_pill_text = "VACANCYPAGE.COM • OFFICIAL UPDATE"
+              brand_subtext = "OFFICIAL UPDATE"
               badge_text = "DOWNLOAD NOW"
               cta_text = "DOWNLOAD LINK IN DESCRIPTION"
           else:
-              top_pill_text = "VACANCYPAGE.COM • JOB ALERT"
+              brand_subtext = "JOB ALERT"
               badge_text = f"{post_count_text} • APPLY NOW" if post_count_text else "RECRUITMENT 2026 • APPLY NOW"
               cta_text = "APPLY LINK IN DESCRIPTION"
 
@@ -70,10 +70,10 @@ jobs:
           draw = ImageDraw.Draw(overlay)
 
           font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-          f_brand = ImageFont.truetype(font_bold, 26)
+          f_brand = ImageFont.truetype(font_bold, 28)
           f_title = ImageFont.truetype(font_bold, 58)
           f_badge = ImageFont.truetype(font_bold, 36)
-          f_cta   = ImageFont.truetype(font_bold, 29)
+          f_cta   = ImageFont.truetype(font_bold, 30)
 
           lines = textwrap.wrap(main_title, width=22)[:4]
           line_h = 74
@@ -82,53 +82,73 @@ jobs:
           card_w = 960
           card_x0 = (W - card_w) // 2
           card_x1 = card_x0 + card_w
-          card_h = 260 + title_block_h
-          card_y0 = 960
+          card_h = 275 + title_block_h
+          card_y0 = 955
           card_y1 = card_y0 + card_h
 
-          # Subtle drop shadow behind white card
+          # Soft drop shadow behind translucent card
           draw.rounded_rectangle(
               [card_x0 + 6, card_y0 + 12, card_x1 + 6, card_y1 + 12],
-              radius=32, fill=(0, 0, 0, 130)
+              radius=32, fill=(0, 0, 0, 110)
           )
-          # 95% translucent white card (alpha = 242 out of 255)
+          # 70% translucent white card (0.7 * 255 = 179) with crisp white glass border
           draw.rounded_rectangle(
               [card_x0, card_y0, card_x1, card_y1],
-              radius=32, fill=(255, 255, 255, 242), outline=(226, 232, 240, 255), width=3
+              radius=32, fill=(255, 255, 255, 179), outline=(255, 255, 255, 235), width=4
           )
 
-          # Top Dark Pill Badge
-          pill_w, pill_h = 560, 50
+          # Attractive High-Contrast Brand Header Badge (Gold + White on Deep Navy)
+          brand_prefix = "VACANCYPAGE.COM"
+          brand_sep = "  •  "
+          prefix_w = draw.textlength(brand_prefix, font=f_brand)
+          sep_w = draw.textlength(brand_sep, font=f_brand)
+          sub_w = draw.textlength(brand_subtext, font=f_brand)
+          total_brand_w = prefix_w + sep_w + sub_w
+
+          pill_w = max(640, int(total_brand_w + 88))
+          pill_h = 62
           px0 = (W - pill_w) // 2
-          py0 = card_y0 - 25
+          py0 = card_y0 - (pill_h // 2)
+
+          # Pill shadow + deep navy fill + gold border
+          draw.rounded_rectangle(
+              [px0 + 3, py0 + 6, px0 + pill_w + 3, py0 + pill_h + 6],
+              radius=31, fill=(0, 0, 0, 140)
+          )
           draw.rounded_rectangle(
               [px0, py0, px0 + pill_w, py0 + pill_h],
-              radius=25, fill=(15, 23, 42, 255)
+              radius=31, fill=(15, 23, 42, 255), outline=(250, 204, 21, 255), width=4
           )
-          draw.text((W // 2, py0 + pill_h // 2), top_pill_text,
-                    font=f_brand, fill=(255, 255, 255, 255), anchor="mm")
 
-          # Centered Bold Black Headline (matching reference thumbnail style)
-          curr_y = card_y0 + 68
+          # Two-tone brand text centered inside pill
+          start_x = (W - total_brand_w) / 2
+          center_y = py0 + pill_h / 2
+          draw.text((start_x, center_y), brand_prefix, font=f_brand, fill=(250, 204, 21, 255), anchor="lm")
+          draw.text((start_x + prefix_w, center_y), brand_sep, font=f_brand, fill=(148, 163, 184, 255), anchor="lm")
+          draw.text((start_x + prefix_w + sep_w, center_y), brand_subtext, font=f_brand, fill=(255, 255, 255, 255), anchor="lm")
+
+          # Centered Bold Black Headline with subtle light edge for 70% translucency legibility
+          curr_y = card_y0 + 76
           for line in lines:
-              draw.text((W // 2, curr_y), line, font=f_title, fill=(17, 24, 39, 255), anchor="ma")
+              draw.text((W // 2 + 1, curr_y + 2), line, font=f_title, fill=(255, 255, 255, 160), anchor="ma")
+              draw.text((W // 2, curr_y), line, font=f_title, fill=(10, 15, 28, 255), anchor="ma")
               curr_y += line_h
 
           # Action Pill (DOWNLOAD NOW for Result/Admit Card, APPLY NOW for Vacancy)
-          badge_y0 = curr_y + 18
-          badge_w = min(860, max(440, len(badge_text) * 24 + 90))
+          badge_y0 = curr_y + 20
+          badge_w = min(860, max(440, int(draw.textlength(badge_text, font=f_badge) + 96)))
           bx0 = (W - badge_w) // 2
           badge_fill = (22, 163, 74, 255) if is_result_or_admit else (220, 38, 38, 255)
           draw.rounded_rectangle(
-              [bx0, badge_y0, bx0 + badge_w, badge_y0 + 64],
+              [bx0, badge_y0, bx0 + badge_w, badge_y0 + 66],
               radius=16, fill=badge_fill
           )
-          draw.text((W // 2, badge_y0 + 32), badge_text,
+          draw.text((W // 2, badge_y0 + 33), badge_text,
                     font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
           # Bottom Black CTA line
-          draw.text((W // 2, card_y1 - 34), cta_text,
-                    font=f_cta, fill=(17, 24, 39, 255), anchor="mm")
+          draw.text((W // 2, card_y1 - 36), cta_text,
+                    font=f_cta, fill=(10, 15, 28, 255), anchor="mm")
 
           overlay.save("card.png")
           EOF
