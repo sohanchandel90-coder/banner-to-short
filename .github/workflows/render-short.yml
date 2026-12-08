@@ -20,27 +20,112 @@ jobs:
       - name: Checkout repository files
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg and Fonts
+      - name: Install FFmpeg, Fonts, and Pillow
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core python3-pil
 
-      - name: Download banner and render 9:16 MP4 with exact title
+      - name: Download banner and render 9:16 MP4 with styled typography card
         env:
           JOB_TITLE: ${{ inputs.title }}
         run: |
           curl -sL "${{ inputs.imageUrl }}" -o banner.jpg
-          printf '%s' "$JOB_TITLE" | fold -s -w 24 > title.txt
+
+          python3 - << 'EOF'
+          import os, re, textwrap
+          from PIL import Image, ImageDraw, ImageFont
+
+          raw_title = os.environ.get("JOB_TITLE", "").replace("\r", " ").replace("\n", " ").strip()
+          raw_title = re.sub(r"\s+", " ", raw_title)
+
+          # Split trailing post count (e.g., "- 324 Posts") into a dedicated highlight badge
+          m = re.match(r"^(.*?)\s*[:\-–]\s*(\d+\s*Posts?)$", raw_title, re.IGNORECASE)
+          if m:
+              main_title = m.group(1).strip()
+              badge_text = m.group(2).strip().upper()
+          else:
+              main_title = raw_title
+              badge_text = "RECRUITMENT 2026 • APPLY NOW"
+
+          W, H = 1080, 1920
+          overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+          draw = ImageDraw.Draw(overlay)
+
+          font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+          f_brand = ImageFont.truetype(font_bold, 28)
+          f_title = ImageFont.truetype(font_bold, 58)
+          f_badge = ImageFont.truetype(font_bold, 38)
+          f_cta   = ImageFont.truetype(font_bold, 30)
+
+          lines = textwrap.wrap(main_title, width=22)[:4]
+          line_h = 74
+          title_block_h = len(lines) * line_h
+
+          card_w = 960
+          card_x0 = (W - card_w) // 2
+          card_x1 = card_x0 + card_w
+          card_h = 260 + title_block_h
+          card_y0 = 960
+          card_y1 = card_y0 + card_h
+
+          # Soft drop shadow behind card
+          draw.rounded_rectangle(
+              [card_x0 + 8, card_y0 + 14, card_x1 + 8, card_y1 + 14],
+              radius=36, fill=(0, 0, 0, 170)
+          )
+          # Deep navy glass card with gold border
+          draw.rounded_rectangle(
+              [card_x0, card_y0, card_x1, card_y1],
+              radius=36, fill=(10, 18, 42, 232), outline=(255, 200, 55, 255), width=5
+          )
+
+          # Top Gold Brand Pill
+          pill_w, pill_h = 520, 54
+          px0 = (W - pill_w) // 2
+          py0 = card_y0 - 27
+          draw.rounded_rectangle(
+              [px0, py0, px0 + pill_w, py0 + pill_h],
+              radius=27, fill=(255, 195, 36, 255)
+          )
+          draw.text((W // 2, py0 + pill_h // 2), "VACANCYPAGE.COM • JOB ALERT",
+                    font=f_brand, fill=(15, 23, 42, 255), anchor="mm")
+
+          # Centered Multi-line Headline
+          curr_y = card_y0 + 70
+          for line in lines:
+              draw.text((W // 2 + 2, curr_y + 3), line, font=f_title, fill=(0, 0, 0, 200), anchor="ma")
+              draw.text((W // 2, curr_y), line, font=f_title, fill=(255, 255, 255, 255), anchor="ma")
+              curr_y += line_h
+
+          # Highlighted Post Count / Status Pill
+          badge_y0 = curr_y + 18
+          badge_w = min(840, max(440, len(badge_text) * 26 + 90))
+          bx0 = (W - badge_w) // 2
+          draw.rounded_rectangle(
+              [bx0, badge_y0, bx0 + badge_w, badge_y0 + 66],
+              radius=18, fill=(220, 38, 38, 255), outline=(255, 215, 0, 255), width=3
+          )
+          draw.text((W // 2, badge_y0 + 33), badge_text,
+                    font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
+
+          # Bottom CTA line
+          draw.text((W // 2, card_y1 - 34), "APPLY LINK IN DESCRIPTION",
+                    font=f_cta, fill=(255, 215, 64, 255), anchor="mm")
+
+          overlay.save("card.png")
+          EOF
+
           TRACK=$(ls music*.mp3 2>/dev/null | shuf -n 1 || true)
-          VF_FILTER="split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,drawbox=x=40:y=1210:w=1000:h=390:color=black@0.82:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='VACANCYPAGE.COM':fontcolor=#FFD700:fontsize=30:x=(w-text_w)/2:y=1235,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:textfile=title.txt:fontcolor=white:fontsize=46:line_spacing=14:x=(w-text_w)/2:y=1295"
+          VF_FILTER="[0:v]split[original][copy];[copy]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=25[bg];[original]scale=1040:-1[fg];[bg][fg]overlay=(W-w)/2:240[base];[base][1:v]overlay=0:0"
+
           if [ -n "$TRACK" ]; then
-            ffmpeg -y -loop 1 -i banner.jpg -stream_loop -1 -i "$TRACK" \
-              -vf "$VF_FILTER" \
+            ffmpeg -y -loop 1 -i banner.jpg -loop 1 -i card.png -stream_loop -1 -i "$TRACK" \
+              -filter_complex "$VF_FILTER" \
               -af "volume=0.85,afade=t=out:st=5:d=1" \
               -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart short.mp4
           else
-            ffmpeg -y -loop 1 -i banner.jpg \
-              -vf "$VF_FILTER" \
+            ffmpeg -y -loop 1 -i banner.jpg -loop 1 -i card.png \
+              -filter_complex "$VF_FILTER" \
               -t 6 -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart short.mp4
           fi
 
