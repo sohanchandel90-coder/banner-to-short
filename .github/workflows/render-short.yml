@@ -194,8 +194,8 @@ jobs:
             --arg thumbUrl "${{ inputs.imageUrl }}" \
             --arg igAccountId "$ZERNIO_IG_ACCOUNT_ID" \
             '{
-              content: ($title + "\n\n" + $cta + $url + "\n\nLink in Bio / Description: vacancypage.com\n\n#Shorts #Reels #SarkariNaukri #GovtJobs #Recruitment2026 #VacancyPage"),
-              tags: ["Shorts", "Reels", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026", "VacancyPage"],
+              content: ($title + "\n\n" + $cta + $url + "\n\nLink in Bio / Description: vacancypage.com\n\n#shorts #reels #sarkarinaukari #govtjobs #Recruitment2026"),
+              tags: ["Shorts", "Reels", "Sarkari Naukri", "Govt Jobs", "Recruitment 2026"],
               mediaItems: [{ type: "video", url: $videoUrl, thumbnail: $thumbUrl }],
               platforms: [
                 {
